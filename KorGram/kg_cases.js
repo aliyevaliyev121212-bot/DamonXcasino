@@ -60,7 +60,8 @@ module.exports = (api, { db, q, once, gift, take, give, fail, roll, ownerId, mov
           q('INSERT INTO kg_gifts(name,rarity,collection,price,stock,image) VALUES(?,?,?,?,?,?)').run(...v, String(d.image));
         }
       } else if (d.op === 'case') {
-        setRewards(q('INSERT INTO kg_cases(name,price) VALUES(?,?)').run(str(d.name), int(d.price)).lastInsertRowid, d.rewards);
+        const created = q('INSERT INTO kg_cases(name,price) VALUES(?,?) RETURNING id').get(str(d.name), int(d.price));
+        setRewards(created.id, d.rewards);
       } else if (d.op === 'caseedit') {
         const caseId = int(d.id);
         q('SELECT 1 FROM kg_cases WHERE id=?').get(caseId) || fail('Кейс не найден');
