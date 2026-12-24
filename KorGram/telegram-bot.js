@@ -64,6 +64,9 @@ async handleStart(chatId, referralCode = null) {
                 name: null,
                 createdAt: new Date().toISOString()
             });
+            // A concurrent /start may have created the row between SELECT and INSERT.
+            if (!user) user = await getUserByTelegramId(chatId);
+            if (!user) throw new Error('User could not be loaded or created');
         }
 
         const token = this.createToken(chatId);
@@ -110,6 +113,8 @@ async handleStart(chatId, referralCode = null) {
           name: null,
           createdAt: new Date().toISOString()
         });
+        if (!user) user = await getUserByTelegramId(chatId);
+        if (!user) throw new Error('User could not be loaded or created');
       }
 
       const token = this.createToken(chatId);
