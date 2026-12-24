@@ -53,10 +53,10 @@ module.exports = function (bot, db, ownerId = process.env.OWNER_ID) {
         if (!n || raw === uid) throw new Error('Укажите ID другого пользователя');
         if (cmd === 'give' || cmd === 'take') {
           if (sum < 1 || sum > 1000000) throw new Error('Сумма от 1 до 1000000');
-          const res = db.prepare("INSERT INTO kg_requests(user_id,type,amount,status,op_key) VALUES(?,?,?,'APPROVED',?) ON CONFLICT(op_key) DO NOTHING")
-            .run(raw, cmd === 'give' ? 'deposit' : 'withdraw', sum, `${msg.chat.id}:${msg.message_id}`);
-          if (!res.changes) throw new Error('Уже обработано');
-          const id = Number(res.lastInsertRowid);
+          const created = db.prepare("INSERT INTO kg_requests(user_id,type,amount,status,op_key) VALUES(?,?,?,'APPROVED',?) ON CONFLICT(op_key) DO NOTHING RETURNING id")
+            .get(raw, cmd === 'give' ? 'deposit' : 'withdraw', sum, `${msg.chat.id}:${msg.message_id}`);
+          if (!created) throw new Error('Уже обработано');
+          const id = Number(created.id);
           try { text = fmt(move(id, ['APPROVED'], 'COMPLETED', uid)); }
           catch (e) { move(id, ['APPROVED'], 'REJECTED', uid); throw e; }
         } else {
