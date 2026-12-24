@@ -38,13 +38,14 @@ test('upgrade: границы множителя x1.1–x100', (t) => {
 test('сессии: подмена UID, срок, отзыв, бан', (t) => {
   process.env.SESSION_SECRET = 'test-only-secret-value';
   const db = pgFixture(t);
-  const tok = session.sign(db, 5, 1000);
-  assert.ok(session.verify(db, 5, tok, 2000));
-  assert.ok(!session.verify(db, 6, t, 2000));
-  assert.ok(!session.verify(db, 5, tok, 1000 + 25 * 3600e3));
+  const now = 1_800_000_000_000;
+  const tok = session.sign(db, 5, now);
+  assert.ok(session.verify(db, 5, tok, now + 1000));
+  assert.ok(!session.verify(db, 6, tok, now + 1000));
+  assert.ok(!session.verify(db, 5, tok, now + 25 * 3600e3));
   db.exec("INSERT INTO kg_bans VALUES('5')");
-  assert.ok(!session.verify(db, 5, tok, 2000));
+  assert.ok(!session.verify(db, 5, tok, now + 1000));
   db.exec('DELETE FROM kg_bans');
   session.revoke(db, 5);
-  assert.ok(!session.verify(db, 5, tok, 2000));
+  assert.ok(!session.verify(db, 5, tok, now + 1000));
 });
