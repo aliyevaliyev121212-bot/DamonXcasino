@@ -1,0 +1,30 @@
+name: Validate KorGram changes
+on:
+  push:
+    branches:
+      - korgram-integration-2026-12-24
+    paths:
+      - KorGram/kg_audit_schema.js
+      - KorGram/kg_cases.js
+      - KorGram/korgram_admin.js
+      - .github/workflows/validate-korgram.yml
+permissions:
+  contents: read
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: KorGram
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: korgram-integration-2026-12-24
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check changed JavaScript syntax
+        run: |
+          node --check kg_audit_schema.js
+          node --check kg_cases.js
+          node --check korgram_admin.js
