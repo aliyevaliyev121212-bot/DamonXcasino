@@ -1,5 +1,6 @@
 name: Inspect Antigravity session archive
 on:
+  workflow_dispatch:
   push:
     branches: [antigem-recovery-audit]
     paths:
@@ -15,7 +16,7 @@ jobs:
         shell: bash
         run: |
           python - <<'PY'
-          import zipfile, json, re, os
+          import zipfile, json, re
           from pathlib import Path
           zpath = Path("_antigem-expansion_command______Anti____20261224_195145.antigem")
           if not zpath.exists():
@@ -26,7 +27,7 @@ jobs:
           print("TOP_LEVEL", sorted(set(n.split('/')[0] for n in names)))
           for n in names:
               if n.endswith("manifest.json"):
-                  try: print("MANIFEST", json.dumps(json.loads(z.read(n)), ensure_ascii=False)[:4000])
+                  try: print("MANIFEST", json.dumps(json.loads(z.read(n)), ensure_ascii=False)[:3000])
                   except Exception as e: print("MANIFEST_ERROR", str(e))
                   break
           redact = [
@@ -36,13 +37,13 @@ jobs:
           ]
           def clean(s):
               for p, r in redact: s = p.sub(r, s)
-              return s[:900]
+              return s[:700]
           transcripts = [n for n in names if n.endswith('transcript_full.jsonl') or n.endswith('/transcript.jsonl')]
           for n in transcripts:
               print("\\n=== TRANSCRIPT", n, "===")
               try:
                   lines = z.read(n).decode('utf-8', 'replace').splitlines()
-                  for line in lines[-18:]:
+                  for line in lines[-12:]:
                       try:
                           obj = json.loads(line)
                           def strings(x):
@@ -54,7 +55,7 @@ jobs:
                                   return out
                               if isinstance(x,list):
                                   out=[]
-                                  for v in x[-8:]: out += strings(v)
+                                  for v in x[-5:]: out += strings(v)
                                   return out
                               return []
                           txt=' | '.join(strings(obj))
@@ -62,14 +63,14 @@ jobs:
                       except Exception: print(clean(line))
               except Exception as e: print("TRANSCRIPT_ERROR", str(e))
           task_logs = sorted([n for n in names if '/tasks/' in n and n.endswith('.log')])
-          print("\\n=== TASK LOGS (latest 12 by filename) ===")
-          for n in task_logs[-12:]:
+          print("\\n=== TASK LOGS (latest 10) ===")
+          for n in task_logs[-10:]:
               print("---", n, "---")
               try: print(clean(z.read(n).decode('utf-8','replace')))
               except Exception as e: print("READ_ERROR", str(e))
           outputs = sorted([n for n in names if '/steps/' in n and n.endswith('/output.txt')])
           print("\\nSTEP_OUTPUT_FILES", len(outputs))
-          for n in outputs[-20:]:
+          for n in outputs[-12:]:
               try:
                   t=z.read(n).decode('utf-8','replace').strip()
                   if t: print("---", n, "---", clean(t))
