@@ -1,0 +1,23 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Турниры KorGram</title>
+<style>body{margin:0;padding:16px 16px 40px;background:#171326;color:#f3f0ff;font:16px/1.45 system-ui}section,form{background:#241e3b;border-radius:18px;padding:14px;margin:12px 0}input,textarea,button{box-sizing:border-box;font:inherit;border-radius:12px;border:1px solid #4a3f73;padding:11px;background:#171326;color:inherit}input,textarea{width:100%;margin:4px 0 10px}button{background:#ffc857;color:#21180a;border:0;margin:4px 6px 0 0;min-height:44px}h2{margin:0;font-size:19px}</style>
+<h1>Турниры</h1><p id="msg" role="status">Загрузка…</p><div id="list"></div>
+<form id="f" hidden><h2 id="ft">Новый турнир</h2><input name="title" placeholder="Название" required><textarea name="descr" placeholder="Описание"></textarea>Начало<input type="datetime-local" name="starts" required>Окончание<input type="datetime-local" name="ends" required>Взнос<input type="number" name="fee" value="0" min="0">Минимум монет<input type="number" name="min_coins" value="0" min="0">Призы по местам через запятую<input name="prizes" placeholder="500, 300, 100" required><button>Сохранить</button><button type="reset">Очистить</button></form>
+<script>
+const $=s=>document.querySelector(s),f=$('#f');let edit=0;
+const qs=new URLSearchParams(location.search);
+async function api(d){const r=await fetch('/api/kgt?'+new URLSearchParams({uid:qs.get('uid'),token:qs.get('token')}),{method:'POST',body:JSON.stringify(d)}),j=await r.json();if(!r.ok)throw Error(j.error);return j}
+async function act(d){try{await api(d);await load();return true}catch(e){$('#msg').textContent=e.message}}
+const el=(tag,text,to)=>{const e=document.createElement(tag);e.textContent=text;to.append(e);return e};
+async function load(){const {owner,list,payouts}=await api({op:'list'});f.hidden=!owner;$('#msg').textContent=list.length?'':'Турниров пока нет';$('#list').textContent='';
+for(const t of list){const s=el('section','',$('#list')),b=(n,fn)=>el('button',n,s).onclick=fn,go=(n,op,q)=>b(n,()=>{if(!q||confirm(q))act({op,id:t.id,confirm:true})});
+el('h2',t.title,s);el('p',t.descr,s);el('p',{draft:'Черновик',active:'Идёт',stopped:'Остановлен',finished:'Завершён'}[t.status]+'. С '+new Date(t.starts).toLocaleString()+' по '+new Date(t.ends).toLocaleString(),s);el('p','Взнос '+t.fee+', нужно монет '+t.min_coins+', призы: '+t.prizes.join(', '),s);
+t.board.forEach((e,i)=>{const row=el('div',`${i+1}. ${e.uid}: ${e.score} очк.${e.prize?', приз '+e.prize:''}`,s);if(owner&&t.status!=='finished')el('button','Очки',row).onclick=()=>{const v=prompt('Очки',e.score);if(v)act({op:'score',id:t.id,user:e.uid,score:+v})}});
+if(t.status==='active'&&!t.joined)go('Участвовать','join');
+if(!owner)continue;
+if(t.status!=='finished'){go(t.status==='active'?'Остановить':'Запустить',t.status==='active'?'stop':'start');go('Завершить','finish','Завершить и выдать призы?');b('Изменить',()=>{edit=t.id;$('#ft').textContent='Редактирование';for(const k of ['title','descr','fee','min_coins'])f[k].value=t[k];for(const k of ['starts','ends'])f[k].value=new Date(t[k]-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,16);f.prizes.value=t.prizes.join(', ');f.scrollIntoView()})}
+go('Пересчитать','recalc');go('Удалить','delete','Удалить турнир?')}
+if(payouts.length){const h=el("section","",$("#list"));el("h2","История выплат",h);for(const p of payouts)el("div",`${p.title}: ${p.place} место, ${p.uid}, ${p.prize} монет, ${new Date(p.at).toLocaleDateString()}`,h)}}
+f.onreset=()=>{edit=0;$('#ft').textContent='Новый турнир'};
+f.onsubmit=async e=>{e.preventDefault();const d=Object.fromEntries(new FormData(f));if(await act({...d,op:'save',id:edit||undefined,starts:Date.parse(d.starts),ends:Date.parse(d.ends),fee:+d.fee,min_coins:+d.min_coins,prizes:d.prizes.split(',').map(Number)}))f.reset()};
+load().catch(e=>$('#msg').textContent=e.message);
+</script></html>
