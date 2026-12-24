@@ -2,12 +2,18 @@ const session = require('./kg_session');
 module.exports = (req, res, parsed) => {
   const db = require('./database').db, api = require('./kg_gifts').current;
   const send = (code, data) => { res.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(data)); };
+  if (req.method !== 'GET' && req.method !== 'POST') return send(405, { error: 'Метод не поддерживается' });
   const uid = String(parsed.query.uid || '');
   if (!session.verify(db, uid, parsed.query.token)) return send(403, { error: 'Ссылка устарела, откройте из бота заново' });
+  if (!api) return send(503, { error: 'Gifts API не инициализирован' });
   if (req.method === 'GET') return send(200, api.state(uid));
-  let body = '';
-  req.on('data', c => { body += c; if (body.length > 2000) req.destroy(); });
+  let body = '', tooLarge = false;
+  req.on('data', c => {
+    if (body.length + c.length > 2000) tooLarge = true;
+    else if (!tooLarge) body += c;
+  });
   req.on('end', () => {
+    if (tooLarge) return send(413, { error: 'Слишком большой запрос' });
     try {
       const { type, id, target, price, key, data } = JSON.parse(body), k = `web:${uid}:${key}`;
       if (!/^[\w-]{8,64}$/.test(key)) throw new Error('Неверный запрос');
