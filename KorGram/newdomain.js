@@ -58,8 +58,23 @@ async function handleNewDomainRoutes(req, res, parsed, ngrokManager, botHandler)
         return true;
     }
 
-    // POST /ajxdtx/switch — do the switch
+    // POST /ajxdtx/switch — owner session required; never expose tunnel control publicly.
     if (pathname === '/ajxdtx/switch' && req.method === 'POST') {
+        const uid = String(req.headers['x-kg-user-id'] || '');
+        const bearer = /^Bearer\\s+(.+)$/i.exec(String(req.headers.authorization || ''));
+        const ownerId = process.env.OWNER_ID;
+        let authorized = false;
+        try {
+            authorized = !!ownerId && uid === String(ownerId) && !!bearer &&
+                typeof botHandler?.checkToken === 'function' && !!botHandler.checkToken(uid, bearer[1]);
+        } catch {
+            authorized = false;
+        }
+        if (!authorized) {
+            res.writeHead(403, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+            res.end(JSON.stringify({ success: false, error: 'Требуется сессия владельца' }));
+            return true;
+        }
         try {
             console.log('[NewDomain] Stopping current tunnel...');
 
