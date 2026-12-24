@@ -1,0 +1,87 @@
+diff -ruN /home/claude/orig/KorGram/index.js ./KorGram/index.js
+--- /home/claude/orig/KorGram/index.js	2026-12-24 16:45:33.384454844 +0000
++++ ./KorGram/index.js	2026-12-24 16:45:33.820552342 +0000
+@@ -367,7 +367,8 @@
+       return res.end(JSON.stringify({ status: 'ok', database: 'postgresql', uptime: Math.round(process.uptime()) }));
+     } catch (e) {
+       res.writeHead(503, { 'Content-Type': 'application/json' });
+-      return res.end(JSON.stringify({ status: 'error', database: 'postgresql', error: e.message }));
++      console.error('[Health]', e.message);
++      return res.end(JSON.stringify({ status: 'error', database: 'postgresql' }));
+     }
+   }
+ 
+diff -ruN /home/claude/orig/KorGram/kg_api.js ./KorGram/kg_api.js
+--- /home/claude/orig/KorGram/kg_api.js	2026-12-24 16:45:33.384468275 +0000
++++ ./KorGram/kg_api.js	2026-12-24 16:45:33.820333758 +0000
+@@ -1,5 +1,13 @@
+ const session = require('./kg_session');
+ module.exports = (req, res, parsed) => {
++  // Исключение вне try роняло бы весь процесс
++  try { handle(req, res, parsed); } catch (e) {
++    console.error('[Gifts API]', e.message);
++    res.writeHead(503, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
++    res.end(JSON.stringify({ error: 'Сервис временно недоступен' }));
++  }
++};
++function handle(req, res, parsed) {
+   const db = require('./database').db, api = require('./kg_gifts').current;
+   const send = (code, data) => { res.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(data)); };
+   if (req.method !== 'GET' && req.method !== 'POST') return send(405, { error: 'Метод не поддерживается' });
+@@ -16,7 +24,7 @@
+     if (tooLarge) return send(413, { error: 'Слишком большой запрос' });
+     try {
+       const { type, id, target, price, key, data } = JSON.parse(body), k = `web:${uid}:${key}`;
+-      if (!/^[\w-]{8,64}$/.test(key)) throw new Error('Неверный запрос');
++      if (typeof key !== 'string' || !/^[\w-]{8,64}$/.test(key)) throw new Error('Неверный запрос');
+       const extra = { daily: () => api.daily(uid), promo: () => api.promo(uid, data?.code), referral: () => api.referral(uid) };
+       if (Object.hasOwn(extra, type)) return send(200, { message: extra[type]() });
+       if (type === 'admin') return send(200, { message: api.admin(uid, data || {}, k) });
+@@ -28,4 +36,4 @@
+       send(200, { message: run[type]() });
+     } catch (e) { send(400, { error: e.message }); }
+   });
+-};
++}
+diff -ruN /home/claude/orig/KorGram/test/gifts-api.test.js ./KorGram/test/gifts-api.test.js
+--- /home/claude/orig/KorGram/test/gifts-api.test.js	1970-01-01 00:00:00.000000000 +0000
++++ ./KorGram/test/gifts-api.test.js	2026-12-24 16:45:33.405957705 +0000
+@@ -0,0 +1,38 @@
++const test = require('node:test');
++const assert = require('node:assert/strict');
++const { EventEmitter } = require('node:events');
++
++// Без PostgreSQL: проверяется только HTTP-граница Gifts API
++const stub = (path, exports) => { const id = require.resolve(path); require.cache[id] = { id, filename: id, loaded: true, exports }; };
++let verify = () => true, bought = 0;
++stub('../database', { db: {} });
++stub('../kg_session', { verify: (...a) => verify(...a) });
++stub('../kg_gifts', { current: { state: () => { throw new Error('secret db detail'); }, buy: () => { bought++; return 'ok'; } } });
++const handler = require('../kg_api');
++
++function call(method, body) {
++  return new Promise((resolve) => {
++    const req = Object.assign(new EventEmitter(), { method });
++    const res = { writeHead(code) { this.code = code; }, end(data) { resolve({ code: this.code, data: JSON.parse(data) }); } };
++    handler(req, res, { query: { uid: '1', token: 't' } });
++    if (method === 'POST') { req.emit('data', JSON.stringify(body)); req.emit('end'); }
++  });
++}
++
++test('POST без ключа или с нестроковым ключом отклоняется', async () => {
++  for (const key of [undefined, 12345678, ['abcdefgh']]) {
++    assert.equal((await call('POST', { type: 'buy', id: 1, key })).code, 400);
++  }
++  assert.equal(bought, 0);
++  assert.equal((await call('POST', { type: 'buy', id: 1, key: 'abcdefgh' })).code, 200);
++});
++
++test('сбой базы даёт 503 без внутренних деталей', async () => {
++  const a = await call('GET');
++  verify = () => { throw new Error('secret db detail'); };
++  const b = await call('GET');
++  for (const r of [a, b]) {
++    assert.equal(r.code, 503);
++    assert.doesNotMatch(r.data.error, /secret/);
++  }
++});
