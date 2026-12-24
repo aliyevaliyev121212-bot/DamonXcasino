@@ -367,7 +367,8 @@ const server = http.createServer(async (req, res) => {
       return res.end(JSON.stringify({ status: 'ok', database: 'postgresql', uptime: Math.round(process.uptime()) }));
     } catch (e) {
       res.writeHead(503, { 'Content-Type': 'application/json' });
-      return res.end(JSON.stringify({ status: 'error', database: 'postgresql', error: e.message }));
+      console.error('[Health]', e.message);
+      return res.end(JSON.stringify({ status: 'error', database: 'postgresql' }));
     }
   }
 
