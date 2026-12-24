@@ -39,13 +39,16 @@ module.exports = function (bot, db, ownerId = process.env.OWNER_ID, roll = () =>
   const TRAITS = { model: ['Классика', 'Неон', 'Хром', 'Кристалл'], backdrop: ['Ночь', 'Океан', 'Закат', 'Изумруд'], symbol: ['Звезда', 'Корона', 'Молния', 'Сердце'] };
   const trait = (k) => TRAITS[k][crypto.randomInt(TRAITS[k].length)];
   const logItem = (id, uid, source) => q('INSERT INTO kg_item_history(item_id,user_id,source) VALUES(?,?,?)').run(id, uid, source);
-  const give = (uid, gid, source) => logItem(q('INSERT INTO kg_items(user_id,gift_id,got_at,model,backdrop,symbol,source) VALUES(?,?,CURRENT_TIMESTAMP,?,?,?,?)').run(uid, gid, trait('model'), trait('backdrop'), trait('symbol'), source).lastInsertRowid, uid, source);
+  const give = (uid, gid, source) => {
+    const row = q('INSERT INTO kg_items(user_id,gift_id,got_at,model,backdrop,symbol,source) VALUES(?,?,CURRENT_TIMESTAMP,?,?,?,?) RETURNING id').get(uid, gid, trait('model'), trait('backdrop'), trait('symbol'), source);
+    logItem(row.id, uid, source);
+  };
   const rate = () => q("SELECT value FROM kg_settings WHERE key='upgrade_rate'").get()?.value ?? 9000;
   // Множитель цели от x1.1 до x100; цены берутся только из БД
   const chance = (from, to) => to.price * 10 >= from.price * 11 && to.price <= from.price * 100 ? Math.floor(rate() * from.price / to.price) : fail('Цель должна быть дороже в 1.1–100 раз');
 
   const api = {
-    add: (price, stock, rarity, name, image) => q('INSERT INTO kg_gifts(name,rarity,price,stock,image) VALUES(?,?,?,?,?)').run(name, rarity, price, stock, image).lastInsertRowid,
+    add: (price, stock, rarity, name, image) => q('INSERT INTO kg_gifts(name,rarity,price,stock,image) VALUES(?,?,?,?,?) RETURNING id').get(name, rarity, price, stock, image).id,
     buy: (uid, gid, key) => once(uid, key, () => {
       const g = gift(gid); take(gid);
       move(uid, -g.price, `Покупка: ${g.name}`, key);
