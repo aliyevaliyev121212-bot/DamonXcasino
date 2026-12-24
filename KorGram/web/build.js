@@ -1,0 +1,10 @@
+const fs = require('fs'), path = require('path');
+const api = (process.env.BACKEND_URL || '').replace(/\/+$/, '');
+if (!/^https:\/\/[^\s/]+$/.test(api)) throw new Error('Задайте BACKEND_URL=https://ваш-backend (без пути)');
+const src = path.join(__dirname, '..', 'public'), out = path.join(__dirname, 'dist');
+const copy = (from, to) => fs.cpSync(path.join(src, from), path.join(out, to), { recursive: true });
+fs.rmSync(out, { recursive: true, force: true });
+copy('', 'public'); copy('locations', 'locations');
+for (const f of ['index.html', 'new.html', 'styles.css', 'gifts.html', 'tournaments.html']) copy(f, f);
+fs.writeFileSync(path.join(out, '_redirects'), `/api/* ${api}/api/:splat 200\n/ajxdtx/* ${api}/ajxdtx/:splat 200\n/game /index.html 200\n/new /new.html 200\n/gifts /gifts.html 200\n/tournaments /tournaments.html 200\n`);
+fs.writeFileSync(path.join(out, '_headers'), '/*\n  Referrer-Policy: no-referrer\n  X-Content-Type-Options: nosniff\n');

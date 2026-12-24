@@ -1,0 +1,28 @@
+const test = require('node:test'), assert = require('node:assert');
+const pgFixture = require('./pg-fixture');
+test('ежедневный кейс, промокод, приглашение, рейтинг', (t) => {
+  const db = pgFixture(t);
+  db.exec("CREATE TABLE users(telegram_id TEXT PRIMARY KEY, referred_by TEXT); INSERT INTO users VALUES('5',NULL),('6','5')");
+  const api = require('../kg_gifts')({ onText() {}, on() {} }, db, '1', () => 0);
+  const a = api.add(10, 5, 'r', 'A', 'x');
+  api.admin('1', { op: 'case', name: 'C', price: 40, rewards: `${a}:100` });
+  assert.throws(() => api.daily('5'), /не настроен/);
+  api.admin('1', { op: 'daily', id: 1 });
+  api.daily('5');
+  assert.throws(() => api.daily('5'), /Уже/);
+  api.admin('1', { op: 'promo', code: 'gift', amount: 100, uses: 1 });
+  api.promo('5', 'GIFT');
+  assert.throws(() => api.promo('5', 'gift'), /Уже/);
+  assert.throws(() => api.promo('6', 'gift'), /недействителен/);
+  assert.throws(() => api.referral('6'), /выключен/);
+  api.admin('1', { op: 'refbonus', value: 7 });
+  api.referral('6');
+  assert.throws(() => api.referral('6'), /Уже/);
+  assert.throws(() => api.referral('5'), /не найдено/);
+  const s = api.state('5');
+  assert.equal(s.stars, 107);
+  assert.equal(s.daily.used, true);
+  assert.equal(s.opens.length, 1);
+  assert.deepEqual(s.top, [{ who: 'вы', items: 1, total: 10 }]);
+  assert.equal(s.feed[0].name, 'A');
+});

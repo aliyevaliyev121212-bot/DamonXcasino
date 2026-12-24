@@ -1,0 +1,24 @@
+const test = require('node:test'), assert = require('node:assert');
+const pgFixture = require('./pg-fixture');
+test('OWNER: шанс Upgrade и блокировки только для владельца', (t) => {
+  const db = pgFixture(t);
+  db.exec('CREATE TABLE user_coins(telegram_id TEXT PRIMARY KEY, coins INTEGER)');
+  const api = require('../kg_gifts')({ onText() {}, on() {} }, db, '1');
+  assert.throws(() => api.admin('2', { op: 'rate', value: 5000 }), /Нет доступа/);
+  assert.throws(() => api.admin('1', { op: 'rate', value: 9900 }));
+  api.admin('1', { op: 'rate', value: 5000 });
+  const a = Number(api.add(100, 5, 'r', 'A', 'x')), b = Number(api.add(200, 5, 'r', 'B', 'x'));
+  db.exec("INSERT INTO user_coins VALUES('2', 1000)");
+  assert.throws(() => api.admin('2', { op: 'stars', user: '2', amount: 5 }, 's0'), /Нет доступа/);
+  assert.throws(() => api.admin('1', { op: 'stars', user: '2', amount: 1000 }), /ключ/);
+  api.admin('1', { op: 'stars', user: '2', amount: 1000 }, 's1');
+  assert.throws(() => api.admin('1', { op: 'stars', user: '2', amount: 1000 }, 's1'), /Уже/);
+  assert.throws(() => api.admin('1', { op: 'stars', user: '2', amount: -1001 }, 's2'), /Недостаточно Stars/);
+  api.buy('2', a, 'k1');
+  assert.equal(api.state('2').stars, 900);
+  assert.deepEqual(api.state('2').ledger.map(l => l.delta), [-100, 1000]);
+  assert.match(api.quote('2', db.prepare('SELECT id FROM kg_items').get().id, b), /25%/);
+  assert.throws(() => api.admin('1', { op: 'ban', user: '1' }));
+  api.admin('1', { op: 'ban', user: '2' });
+  assert.match(api.admin('1', { op: 'users' }), /заблокирован/);
+});

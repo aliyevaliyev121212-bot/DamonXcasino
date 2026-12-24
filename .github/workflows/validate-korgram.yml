@@ -1,0 +1,27 @@
+name: Validate KorGram changes
+on:
+  push:
+    branches:
+      - korgram-integration-2026-12-24
+    paths:
+      - KorGram/**
+      - .github/workflows/validate-korgram.yml
+permissions:
+  contents: read
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: KorGram
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: korgram-integration-2026-12-24
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check all JavaScript syntax
+        run: |
+          set -eu
+          find . -type f -name '*.js' -not -path './node_modules/*' -print0 | xargs -0 -n1 node --check

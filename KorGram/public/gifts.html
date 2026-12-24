@@ -1,0 +1,167 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Подарки</title>
+<style>
+body{margin:0;padding:12px 12px 80px;background:#0b0a18;color:#eee;font:14px system-ui}
+#g{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.c{background:linear-gradient(160deg,#211a45,#111a33);border:1px solid #4c3a8f;border-radius:16px;padding:10px;text-align:center;animation:in .3s}
+.c img{width:80%;aspect-ratio:1;object-fit:contain}b{display:block}small{color:#f5c65b}
+button,input,select{font:inherit;border:0;border-radius:10px;padding:8px 10px;margin:3px;color:#fff;background:#5b3fd1}
+input{background:#1c1838;width:90%}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#141130;padding:8px}nav button{flex:1}
+.spin{animation:s 1s linear 2}@keyframes s{to{transform:rotateY(360deg)}}@keyframes in{from{opacity:0;transform:translateY(8px)}}
+.up{grid-column:1/-1}nav{overflow-x:auto}nav button{flex:1 0 auto;font-size:12px}button:active{transform:scale(.96)}button:disabled{opacity:.5}.c{box-shadow:0 4px 18px #0006}select{max-width:100%}
+</style>
+<h3>Подарки · <small id="coins"></small></h3><small>Внутриигровые предметы, не Telegram NFT. Данные: <a href="https://gift-club.github.io/telegram-gifts-dataset/">Gift Club</a>, CC BY 4.0</small>
+<input id="q" placeholder="Поиск по названию"><select id="rar"></select><select id="col"></select><select id="model"></select><select id="backdrop"></select><select id="symbol"></select><select id="source"></select><select id="sort"><option value="up">Сначала дешёвые</option><option value="down">Сначала дорогие</option><option value="name">По названию</option><option value="new">Сначала новые</option></select><div id="g"></div><nav></nav>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/lottie-web/5.12.2/lottie.min.js"></script>
+<script>
+const $ = s => document.querySelector(s), auth = location.search;
+let S, tab = 'catalog', picked;
+const el = (tag, text, parent) => { const e = document.createElement(tag); e.textContent = text ?? ''; parent?.append(e); return e; };
+async function act(type, id, extra, card) {
+  const r = await fetch('/api/gifts/action' + auth, { method: 'POST', body: JSON.stringify({ type, id, key: crypto.randomUUID(), ...extra }) });
+  const d = await r.json();
+  if (type === 'quote') return d;
+  if ((type === 'upgrade' || type === 'open') && r.ok) { if (animations) { card.classList.add('spin'); await new Promise(f => setTimeout(f, 2000)); } }
+  alert(d.message || d.error); load();
+}
+function card(x, buttons) {
+  const c = el('div', '', $('#g')); c.className = 'c';
+  if (x.image?.startsWith('https://')) { const i = el('img', '', c); i.src = x.image; i.onerror = () => i.replaceWith('нет изображения'); i.onclick = () => animate(i); } else el('p', 'нет изображения', c);
+  el('b', x.name, c); el('small', `${x.price} ⭐ · ${x.rarity}`, c); el('div', x.info, c);
+  for (const [label, fn] of buttons) el('button', label, c).onclick = e => { e.target.disabled = true; Promise.resolve(fn(c)).finally(() => e.target.disabled = false); };
+}
+async function animate(img) {
+  if (!animations || !img.src.includes('/assets/png/')) return;
+  try {
+    const r = await fetch(img.src.replace('/png/', '/tgs/').replace('.png', '.tgs'), { signal: AbortSignal.timeout(8000) });
+if (!r.ok) return;
+    const data = await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).json();
+    const box = el('div'); img.replaceWith(box);
+    lottie.loadAnimation({ container: box, animationData: data, loop: true, autoplay: true, renderer: 'svg' });
+  } catch { /* остаётся картинка */ }
+}
+function options(select, key, label, list = S.catalog) {
+  const old = select.value; select.textContent = '';
+  for (const v of ['', ...new Set(list.map(g => g[key]).filter(Boolean))]) el('option', v || label, select).value = v;
+  select.value = old;
+}
+const ask = (label, old = '') => prompt(label, old);
+async function admin(data) { const d = await act('admin', 0, { data }); return d; }
+function editGift(g = {}) {
+  const data = { op: 'gift', id: g.id, name: ask('Название', g.name), rarity: ask('Редкость', g.rarity), collection: ask('Коллекция', g.collection || 'основная'), price: Number(ask('Цена', g.price)), stock: Number(ask('Наличие', g.stock)) };
+  data.image = ask('https-ссылка на картинку', g.image);
+  return admin(data);
+}
+function ownerTab() {
+  const btn = (text, fn) => el('button', text, $('#g')).onclick = fn;
+  btn('Новый подарок', () => editGift());
+  btn('Новый кейс', () => admin({ op: 'case', name: ask('Название'), price: Number(ask('Цена')), rewards: ask('ID:процент через запятую (всего 100)') }));
+btn(`Шанс Upgrade: ${S.rate / 100}%`, () => { const v = Number(ask('Коэффициент шанса, % (1–95)', S.rate / 100)); return v && admin({ op: 'rate', value: Math.round(v * 100) }); });
+btn('Stars игрока', () => { const user = ask('ID игрока'), amount = user && Number(ask('Сколько Stars начислить (минус — списать)')); return amount && confirm(`${user}: ${amount} ⭐?`) && admin({ op: 'stars', user, amount }); });
+btn('Ежедневный кейс', () => { const v = ask('ID кейса (0 — выключить)'); return v && admin({ op: 'daily', id: Number(v) }); });
+btn('Бонус за приглашение', () => { const v = ask('Сколько ⭐ (0 — выключить)'); return v && admin({ op: 'refbonus', value: Number(v) }); });
+btn('Промокод', () => { const code = ask('Код'), amount = code && Number(ask('Сколько ⭐')), uses = amount && Number(ask('Сколько активаций')); return uses && admin({ op: 'promo', code, amount, uses }); });
+btn('Аудит-лог', () => admin({ op: 'audit' }));
+for (const c of S.adminCases) {
+  btn(`Изменить кейс «${c.name}»`, () => { const name = ask('Название', c.name), price = name && Number(ask('Цена', c.price)), rewards = price && ask('ID подарка:процент через запятую (всего 100)', c.rewards); return rewards && admin({ op: 'caseedit', id: c.id, name, price, rewards }); });
+  btn(`${c.active ? 'Выключить' : 'Включить'} «${c.name}»`, () => confirm(`${c.active ? 'Выключить' : 'Включить'} кейс?`) && admin({ op: c.active ? 'caseoff' : 'caseon', id: c.id }));
+}
+btn('Задания', () => admin({ op: 'tasks' }));
+btn('Награда задания', () => { const task = ask('ID задания'), coins = task && ask('Новая награда, монет'); return coins && admin({ op: 'task', task, coins: Number(coins) }); });
+btn('Игроки', () => admin({ op: 'users' }));
+btn('Заблокировать', () => { const user = ask('ID игрока'); return user && confirm(`Заблокировать ${user}?`) && admin({ op: 'ban', user }); });
+btn('Разблокировать', () => { const user = ask('ID игрока'); return user && admin({ op: 'unban', user }); });
+  btn('Журнал операций', () => admin({ op: 'log' }));
+  S.catalog.forEach(g => { g.info = `ID ${g.id}, наличие ${g.stock}`; card(g, [['Изменить', () => editGift(g)]]); });
+}
+function upgradeTab() {
+const box = el('div', '', $('#g')); box.className = 'c up';
+el('b', 'Upgrade', box);
+const from = el('select', '', box), mults = el('div', '', box), to = el('select', '', box), info = el('p', '', box), go = el('button', 'Улучшить', box);
+for (const i of S.inventory) el('option', `${i.name} · ${i.price}`, from).value = i.id;
+if (picked) from.value = picked;
+async function quote() {
+go.disabled = true;
+if (!to.value) return info.textContent = S.inventory.length ? 'Нет доступной цели' : 'Коллекция пуста';
+const q = await act('quote', +from.value, { target: +to.value });
+info.textContent = q.message || q.error; go.disabled = !!q.error;
+}
+function targets() {
+const cur = S.inventory.find(i => i.id == from.value); to.textContent = '';
+S.catalog.filter(x => cur && x.price * 10 >= cur.price * 11 && x.price <= cur.price * 100 && x.stock > 0).sort((a, b) => a.price - b.price).forEach(x => el('option', `${x.name} · ${x.price}`, to).value = x.id);
+quote();
+}
+// Кнопка выбирает самую дешёвую цель не ниже нужного множителя
+function pick(m) {
+const cur = S.inventory.find(i => i.id == from.value);
+const t = cur && S.catalog.filter(x => x.stock > 0 && x.price >= cur.price * m - 1e-6 && x.price <= cur.price * 100).sort((a, b) => a.price - b.price)[0];
+if (!t) { go.disabled = true; return info.textContent = `Нет цели для x${m}`; }
+to.value = t.id; quote();
+}
+for (const m of [1.5, 2, 3, 5, 10, 20, 50, 100]) el('button', `x${m}`, mults).onclick = () => pick(m);
+const own = el('input', '', mults); own.type = 'number'; own.min = 1.1; own.max = 100; own.step = 0.1; own.placeholder = 'Свой множитель 1.1–100';
+own.onchange = () => { const m = Number(own.value); m >= 1.1 && m <= 100 ? pick(m) : info.textContent = 'Множитель от 1.1 до 100'; };
+from.onchange = targets; to.onchange = quote;
+go.onclick = () => { go.disabled = true; if (!confirm('Улучшить? При неудаче предмет сгорит.')) return go.disabled = false; act('upgrade', +from.value, { target: +to.value }, box); };
+S.history.filter(h => /^(Успех|Неудача)/.test(h.action)).forEach(h => el('div', `${h.created_at} ${h.action}`, $('#g')).className = 'c up');
+targets();
+}
+function render() {
+  options($('#rar'), 'rarity', 'Все редкости'); options($('#col'), 'collection', 'Все коллекции');
+  for (const [k, label] of TRAIT_FILTERS) {
+    options($('#' + k), k, label, k === 'source' ? S.inventory : [...S.inventory, ...S.market]);
+    $('#' + k).hidden = !(tab === 'inventory' || (tab === 'market' && k !== 'source'));
+  }
+  $('nav').lastChild.hidden = !S.owner;
+  $('#coins').textContent = `${S.stars} ⭐`; $('#g').textContent = '';
+for (const id of ['q', 'rar', 'col', 'sort']) $('#' + id).hidden = ['history', 'owner', 'upgrade', 'bank', 'deals', 'more'].includes(tab);
+  const match = x => (x.name || x.action).toLowerCase().includes($('#q').value.toLowerCase());
+  if (tab === 'more') return moreTab();
+  if (tab === 'history') {
+    for (const [k, label] of [['history', 'Все'], ['opens', 'Открытия'], ['upgrades', 'Upgrade']]) el('button', label, $('#g')).onclick = () => { historyKind = k; render(); };
+  }
+  if (tab === 'history') return S[historyKind].forEach(h => el('div', `${h.created_at} ${h.action}`, $('#g')).className = 'c');
+  if (tab === 'bank') {
+    el('div', `Баланс: ${S.stars} ⭐ KorGram Stars (внутренняя игровая валюта)`, $('#g')).className = 'c up';
+    return S.ledger.forEach(l => el('div', `${l.created_at} · ${l.delta > 0 ? '+' : ''}${l.delta} ⭐ · ${l.reason} · остаток ${l.balance_after}`, $('#g')).className = 'c up');
+  }
+  if (tab === 'deals') return S.deals.length ? S.deals.forEach(d => el('div', `${d.at || '—'} · ${d.sold ? 'Продажа' : 'Покупка'}: ${d.name} · ${d.price} ⭐`, $('#g')).className = 'c up') : el('div', 'Сделок пока нет', $('#g'));
+  if (tab === 'owner') return S.owner && ownerTab();
+if (tab === 'upgrade') return upgradeTab();
+  if (tab === 'cases') return S.cases.filter(match).forEach(c => card(c, [[`Открыть за ${c.price}`, el => confirm(`Открыть «${c.name}»?`) && act('open', c.id, { price: c.price }, el)]]));
+  S[tab].filter(x => match(x) && (!$('#rar').value || x.rarity === $('#rar').value) && (!$('#col').value || x.collection === $('#col').value) && TRAIT_FILTERS.every(([k]) => $('#' + k).hidden || !$('#' + k).value || x[k] === $('#' + k).value)).sort({ up: (a, b) => a.price - b.price, down: (a, b) => b.price - a.price, name: (a, b) => a.name.localeCompare(b.name), new: (a, b) => String(b.got_at || '').localeCompare(String(a.got_at || '')) || b.id - a.id }[$('#sort').value]).forEach(x => {
+    if (tab === 'catalog') { x.info = `В наличии: ${x.stock}`; card(x, [['Купить', () => act('buy', x.id)]]); }
+    else if (tab === 'inventory') { x.info = traits(x); card(x, [['Подробнее', () => details(x)],
+      ['Upgrade', () => { picked = x.id; tab = 'upgrade'; render(); }], ['Продать', () => confirm('Продать за 70%?') && act('sell', x.id)],
+      ['На маркет', () => { const p = Number(prompt('Цена')); return p && act('list', x.id, { price: p }); }]]); }
+    else { x.info = `${traits(x)} · Продавец ${x.seller}, продаж: ${x.sales}`; card(x, x.mine ? [['Изменить цену', () => { const p = Number(prompt('Новая цена', x.price)); return p && act('reprice', x.id, { price: p }); }], ['Снять', () => act('cancel', x.id)]] : [['Купить', () => confirm(`Купить за ${x.price} ⭐?`) && act('take', x.id, { price: x.price })]]); }
+  });
+}
+const TRAIT_FILTERS = [['model', 'Все модели'], ['backdrop', 'Все фоны'], ['symbol', 'Все символы'], ['source', 'Все источники']];
+const traits = x => `${x.model || '—'} · ${x.backdrop || '—'} · ${x.symbol || '—'}`;
+function details(x) {
+  alert([`${x.name} #${x.id}`, `Владелец: вы`, `Модель: ${x.model || '—'}`, `Фон: ${x.backdrop || '—'}`, `Символ: ${x.symbol || '—'}`, `Редкость: ${x.rarity}`, `Стоимость: ${x.price} ⭐`, `Получен: ${x.got_at || '—'}`, `Источник: ${x.source || 'неизвестен'}`, 'История:', ...x.origin.map(h => `${h.at} · ${h.source}${h.mine ? '' : ' (прежний владелец)'}`)].join('\n'));
+}
+let historyKind = 'history', animations = true;
+try { animations = localStorage.getItem('kg_anim') !== 'off'; } catch {}
+function moreTab() {
+  const row = (text) => el('div', text, $('#g')).className = 'c up';
+  const btn = (text, fn) => el('button', text, $('#g')).onclick = fn;
+  if (S.daily.on) btn(S.daily.used ? 'Ежедневный кейс уже открыт' : 'Открыть ежедневный кейс', () => !S.daily.used && act('daily', 1));
+  btn('Ввести промокод', () => { const code = prompt('Промокод'); return code && act('promo', 1, { data: { code } }); });
+  btn('Бонус за приглашение', () => act('referral', 1));
+  btn(`Анимации: ${animations ? 'вкл' : 'выкл'}`, () => { animations = !animations; try { localStorage.setItem('kg_anim', animations ? 'on' : 'off'); } catch {} render(); });
+  row('Топ коллекций');
+  S.top.forEach((p, i) => row(`${i + 1}. ${p.who}: ${p.total} ⭐ · предметов ${p.items}`));
+  row('Последние выигрыши');
+  S.feed.forEach(f => row(`${f.who}: ${f.name} · ${f.source}`));
+}
+async function load() {
+  const r = await fetch('/api/gifts/state' + auth), d = await r.json();
+  if (!r.ok) return $('#g').textContent = d.error;
+  S = d; render();
+}
+for (const [k, label] of [['catalog','Каталог'],['inventory','Коллекция'],['market','Маркет'],['cases','Кейсы'], ['upgrade','Upgrade'], ['history','История'], ['bank','Банк'], ['deals','Сделки'], ['more','Ещё'], ['owner','Админ']])
+  el('button', label, $('nav')).onclick = () => { tab = k; if (k !== 'upgrade') picked = null; render(); };
+$('#q').oninput = $('#rar').onchange = $('#col').onchange = $('#sort').onchange = $('#model').onchange = $('#backdrop').onchange = $('#symbol').onchange = $('#source').onchange = () => S && render(); load();
+</script></html>

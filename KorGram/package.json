@@ -1,0 +1,34 @@
+{
+  "name": "korgram-demo-platform",
+  "version": "1.0.0",
+  "description": "KorGram demo gaming platform with a PostgreSQL backend; native KorGram authentication remains pending the official SDK/API contract.",
+  "main": "index.js",
+  "scripts": {
+    "import:gifts": "node scripts/import-gifts.js",
+    "test": "node --test test/*.test.js",
+    "start": "node index.js"
+  },
+  "keywords": [
+    "korgram",
+    "demo",
+    "postgresql",
+    "gaming-platform",
+    "casino-game",
+    "mobile-first",
+    "stars",
+    "legacy-compatibility"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "better-sqlite3": "^11.3.0",
+    "node-telegram-bot-api": "^0.66.0",
+    "pg": "^8.23.1",
+    "pg-native": "^3.9.1"
+  },
+  "engines": {
+    "node": ">=22.5.0"
+  },
+  "allowScripts": {
+    "libpq@1.11.0": true
+  }
+}
