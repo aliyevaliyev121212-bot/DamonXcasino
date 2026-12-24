@@ -4,9 +4,7 @@ on:
     branches:
       - korgram-integration-2026-12-24
     paths:
-      - KorGram/kg_audit_schema.js
-      - KorGram/kg_cases.js
-      - KorGram/korgram_admin.js
+      - KorGram/**
       - .github/workflows/validate-korgram.yml
 permissions:
   contents: read
@@ -23,8 +21,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Check changed JavaScript syntax
+      - name: Check all JavaScript syntax
         run: |
-          node --check kg_audit_schema.js
-          node --check kg_cases.js
-          node --check korgram_admin.js
+          set -eu
+          find . -type f -name '*.js' -not -path './node_modules/*' -print0 | xargs -0 -n1 node --check
