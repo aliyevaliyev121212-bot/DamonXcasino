@@ -30,11 +30,19 @@ test('identity and role come only from the verified provider, not request parame
 });
 
 test('expired and revoked native sessions are rejected', async () => {
-  const adapter = createKorGramAuthAdapter({
+  const revoked = createKorGramAuthAdapter({
     async verifyCredential() {
-      return { subject: 'user-1', role: 'admin', expiresAt: 500, sessionId: 'revoked' };
+      return { subject: 'user-1', role: 'admin', expiresAt: 2_000, sessionId: 'revoked' };
     },
     async isSessionActive() { return false; },
   });
-  assert.equal(await adapter.authenticate({ credential: 'token', now: 1_000 }), null);
+  assert.equal(await revoked.authenticate({ credential: 'token', now: 1_000 }), null);
+
+  const expired = createKorGramAuthAdapter({
+    async verifyCredential() {
+      return { subject: 'user-1', role: 'user', expiresAt: 500, sessionId: 'active' };
+    },
+    async isSessionActive() { return true; },
+  });
+  assert.equal(await expired.authenticate({ credential: 'token', now: 1_000 }), null);
 });
