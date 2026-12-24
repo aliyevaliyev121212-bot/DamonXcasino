@@ -150,22 +150,12 @@ class PgSyncConnection {
           e.code = conn.pq.resultErrorFields()?.sqlState;
           throw e;
         }
+        // PostgreSQL does not expose a safe, connection-independent "last insert id".
+        // Callers that need a generated key must use INSERT ... RETURNING id and .get().
+        // In particular, never issue lastval(): tables may not have touched a sequence,
+        // and doing so can poison an enclosing transaction.
         const changes = Number(conn.pq.cmdTuples()) || 0;
-        let lastInsertRowid;
-        if (/^\s*INSERT\b/i.test(sql)) {
-          // lastval() может не существовать у таблиц без identity; изолируем через SAVEPOINT,
-          // чтобы ошибка не прервала внешнюю транзакцию PostgreSQL.
-          const sp = conn.depth > 0;
-          if (sp) conn.pq.exec('SAVEPOINT kg_lastval');
-          conn.pq.exec('SELECT lastval()');
-          if (conn.pq.resultStatus() === 'PGRES_TUPLES_OK' && conn.pq.ntuples()) {
-            lastInsertRowid = Number(conn.pq.getvalue(0, 0));
-            if (sp) conn.pq.exec('RELEASE SAVEPOINT kg_lastval');
-          } else {
-            if (sp) conn.pq.exec('ROLLBACK TO SAVEPOINT kg_lastval; RELEASE SAVEPOINT kg_lastval');
-          }
-        }
-        return { changes, lastInsertRowid };
+        return { changes };
       },
     };
   }
