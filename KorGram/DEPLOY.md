@@ -1,6 +1,6 @@
 # Deployment — KorGram port
 
-<badge>НЕ ГОТОВ К ПУБЛИЧНОМУ ДЕПЛОЮ</badge>
+**НЕ ГОТОВ К ПУБЛИЧНОМУ ДЕПЛОЮ**
 
 Этот каталог пока содержит legacy StoryVibe/Telegram-модули и незавершённую адаптацию под KorGram. **Не подключай публичный домен и не выкатывай приложение реальным пользователям.** Native KorGram authentication ещё не реализована: официальный SDK/API контракт не найден. См. [KORGRAM_AUTH_INTEGRATION.md](./KORGRAM_AUTH_INTEGRATION.md).
 
