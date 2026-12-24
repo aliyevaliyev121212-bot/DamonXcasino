@@ -72,8 +72,16 @@ let api;
 module.exports.http = (req, res, parsed) => {
   const db = require('./database').db, uid = String(parsed.query.uid || '');
   const send = (c, x) => { res.writeHead(c, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(x)); };
-  if (req.method !== 'POST' || !session.verify(db, uid, parsed.query.token)) return send(403, { error: 'Откройте приложение из бота заново' });
-  let body = '';
-  req.on('data', c => { body += c; if (body.length > 5000) req.destroy(); });
-  req.on('end', () => { try { send(200, (api ||= module.exports(db))(uid, JSON.parse(body))); } catch (e) { send(400, { error: e.message }); } });
+  if (req.method !== 'POST') return send(405, { error: 'Метод не поддерживается' });
+  if (!session.verify(db, uid, parsed.query.token)) return send(403, { error: 'Откройте приложение из бота заново' });
+  let body = '', tooLarge = false;
+  req.on('data', c => {
+    if (body.length + c.length > 5000) tooLarge = true;
+    else if (!tooLarge) body += c;
+  });
+  req.on('end', () => {
+    if (tooLarge) return send(413, { error: 'Слишком большой запрос' });
+    try { send(200, (api ||= module.exports(db))(uid, JSON.parse(body))); }
+    catch (e) { send(400, { error: e.message }); }
+  });
 };
