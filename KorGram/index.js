@@ -4,6 +4,7 @@ const fs = require("fs");
 const path = require("path");
 const config = require("./botconfig.json");
 const TELEGRAM_BOT_ENABLED = process.env.ENABLE_TELEGRAM_BOT === '1' && process.env.DISABLE_BOT !== '1';
+const LEGACY_COIN_SYSTEMS_ENABLED = TELEGRAM_BOT_ENABLED || process.env.ENABLE_LEGACY_COIN_GAMES === '1';
 const TelegramBotHandler = TELEGRAM_BOT_ENABLED ? require("./telegram-bot") : null;
 const NgrokManager = require("./ngrok-manager");
 const { generateStructure } = require('./structure_maker');
@@ -488,8 +489,20 @@ const server = http.createServer(async (req, res) => {
 
   // ==================== API ROUTES ====================
 
-  if (pathname === '/api/kgt') return require('./kg_tournaments').http(req, res, parsed);
+  if (pathname === '/api/kgt') {
+    if (!LEGACY_COIN_SYSTEMS_ENABLED) {
+      res.writeHead(503, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+      res.end(JSON.stringify({ error: 'Legacy coin tournaments are disabled until migrated to KorGram Stars' }));
+      return;
+    }
+    return require('./kg_tournaments').http(req, res, parsed);
+  }
   if (pathname.startsWith('/api/gifts/')) return require('./kg_api')(req, res, parsed);
+  if (pathname.startsWith('/api/') && !LEGACY_COIN_SYSTEMS_ENABLED) {
+    res.writeHead(503, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+    res.end(JSON.stringify({ error: 'Legacy coin APIs are disabled until migrated to KorGram Stars' }));
+    return;
+  }
   if (pathname.startsWith('/api/')) {
     try {
       // ✅ FIXED: Added handleHoleMoleRoutes and handleMemoryGameRoutes
@@ -568,11 +581,15 @@ async function startServer() {
       console.log(`Bot: ${TELEGRAM_BOT_ENABLED ? config.bot.name : 'disabled'}`);
       console.log(`Local URL: http://localhost:${PORT}`);
       
-      await initializeTournamentSystem();
-      await initializeTradingSystem();
-      await initializeCasinoSystem();
-      await initializeGamesSystem();
-      await initializeTaskSystem();
+      if (LEGACY_COIN_SYSTEMS_ENABLED) {
+        await initializeTournamentSystem();
+        await initializeTradingSystem();
+        await initializeCasinoSystem();
+        await initializeGamesSystem();
+        await initializeTaskSystem();
+      } else {
+        console.log('[Legacy] Coin-based systems are disabled pending KorGram Stars migration.');
+      }
       generateStructure(__dirname);
       
       const ngrokSuccess = process.env.ENABLE_NGROK === '1' && !process.env.DISABLE_BOT && !process.env.FRONTEND_URL && await ngrokManager.initialize(PORT);
