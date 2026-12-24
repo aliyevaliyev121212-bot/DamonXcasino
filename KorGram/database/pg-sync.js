@@ -152,7 +152,7 @@ class PgSyncConnection {
         }
         // PostgreSQL does not expose a safe, connection-independent "last insert id".
         // Callers that need a generated key must use INSERT ... RETURNING id and .get().
-        // In particular, never issue lastval(): tables may not have touched a sequence,
+        // In particular, never query the connection's implicit sequence state: tables may not have touched a sequence,
         // and doing so can poison an enclosing transaction.
         const changes = Number(conn.pq.cmdTuples()) || 0;
         return { changes };
