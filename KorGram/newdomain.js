@@ -6,43 +6,21 @@
 const ngrokconfig = require('./ngrokconfig.json');
 
 const PAGE_HTML = `<!DOCTYPE html>
-<html>
+<html lang="ru">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Domain Switcher</title>
+<title>Управление доменом</title>
+<style>
+body{font:16px system-ui;background:#10131b;color:#e8edf7;display:grid;min-height:100vh;place-items:center;margin:0;padding:24px}
+main{max-width:520px;padding:24px;border:1px solid #30384a;border-radius:16px;background:#191f2c}
+h1{font-size:1.25rem;margin-top:0}p{line-height:1.55;color:#b9c3d6}
+</style>
 </head>
-<body>
-<h2>Domain Switcher</h2>
-<p>Click the button to disconnect current ngrok tunnel and get a new domain.</p>
-<button id="btn" onclick="switchDomain()">Get New Domain</button>
-<p id="result"></p>
-<script>
-async function switchDomain() {
-    const btn = document.getElementById('btn');
-    const result = document.getElementById('result');
-    btn.disabled = true;
-    btn.textContent = 'Switching...';
-    result.textContent = '';
-    try {
-        const res = await fetch('/ajxdtx/switch', { method: 'POST' });
-        const data = await res.json();
-        if (data.success) {
-            result.textContent = 'New domain: ' + data.newDomain;
-            btn.textContent = 'Done';
-        } else {
-            result.textContent = 'Error: ' + data.error;
-            btn.disabled = false;
-            btn.textContent = 'Try Again';
-        }
-    } catch (e) {
-        result.textContent = 'Request failed: ' + e.message;
-        btn.disabled = false;
-        btn.textContent = 'Try Again';
-    }
-}
-</script>
-</body>
+<body><main>
+<h1>Управление доменом</h1>
+<p>Публичное переключение туннеля отключено. Операция доступна только владельцу через запрос с действующей сессией.</p>
+</main></body>
 </html>`;
 
 async function handleNewDomainRoutes(req, res, parsed, ngrokManager, botHandler) {
