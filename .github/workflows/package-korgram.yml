@@ -1,0 +1,25 @@
+name: Package KorGram handoff ZIP
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - korgram-integration-2026-12-24
+    paths:
+      - 'KorGram/**'
+      - '.github/workflows/package-korgram.yml'
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: korgram-integration-2026-12-24
+      - name: Create source archive
+        run: |
+          zip -qr KorGram-handoff-2026-12-24.zip KorGram
+      - uses: actions/upload-artifact@v4
+        with:
+          name: KorGram-handoff-2026-12-24
+          path: KorGram-handoff-2026-12-24.zip
+          if-no-files-found: error
+          retention-days: 14
