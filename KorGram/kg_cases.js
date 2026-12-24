@@ -62,10 +62,19 @@ module.exports = (api, { db, q, once, gift, take, give, fail, roll, ownerId, mov
       } else if (d.op === 'case') {
         setRewards(q('INSERT INTO kg_cases(name,price) VALUES(?,?)').run(str(d.name), int(d.price)).lastInsertRowid, d.rewards);
       } else if (d.op === 'caseedit') {
-        q('UPDATE kg_cases SET name=?,price=? WHERE id=?').run(str(d.name), int(d.price), int(d.id)).changes || fail('Кейс не найден');
-        setRewards(d.id, d.rewards);
-      } else if (d.op === 'caseon') q('UPDATE kg_cases SET active=1 WHERE id=?').run(int(d.id)).changes || fail('Кейс не найден');
-      else if (d.op === 'caseoff') q('UPDATE kg_cases SET active=0 WHERE id=?').run(int(d.id));
+        const caseId = int(d.id);
+        q('SELECT 1 FROM kg_cases WHERE id=?').get(caseId) || fail('Кейс не найден');
+        q('UPDATE kg_cases SET name=?,price=? WHERE id=?').run(str(d.name), int(d.price), caseId);
+        setRewards(caseId, d.rewards);
+      } else if (d.op === 'caseon') {
+        const caseId = int(d.id);
+        q('SELECT 1 FROM kg_cases WHERE id=?').get(caseId) || fail('Кейс не найден');
+        q('UPDATE kg_cases SET active=1 WHERE id=?').run(caseId);
+      } else if (d.op === 'caseoff') {
+        const caseId = int(d.id);
+        q('SELECT 1 FROM kg_cases WHERE id=?').get(caseId) || fail('Кейс не найден');
+        q('UPDATE kg_cases SET active=0 WHERE id=?').run(caseId);
+      }
       else if (d.op === 'task') { tasks.list(tasks.read()).some(t => t.taskId === d.task) || fail('Нет задания'); int(d.coins, 0) <= 1e6 || fail('Слишком большая награда'); q('INSERT INTO kg_settings VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value').run(`task:${d.task}`, d.coins); }
       else if (d.op === 'rate') { int(d.value, 100) <= 9500 || fail('Шанс от 1 до 95%'); q("INSERT INTO kg_settings VALUES('upgrade_rate',?) ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value").run(d.value); }
       else if (d.op === 'ban' || d.op === 'unban') {
