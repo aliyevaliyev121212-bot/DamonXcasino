@@ -572,7 +572,7 @@ async function startServer() {
       await initializeTaskSystem();
       generateStructure(__dirname);
       
-      const ngrokSuccess = !process.env.DISABLE_BOT && !process.env.FRONTEND_URL && await ngrokManager.initialize(PORT);
+      const ngrokSuccess = process.env.ENABLE_NGROK === '1' && !process.env.DISABLE_BOT && !process.env.FRONTEND_URL && await ngrokManager.initialize(PORT);
       
       if (ngrokSuccess) {
         console.log('\nApplication started successfully with ngrok tunnel!');
