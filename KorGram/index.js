@@ -54,7 +54,10 @@ const taskManager = require('./task_manager');
 const ngrokManager = new NgrokManager();
 // DISABLE_BOT=1 поднимает HTTP/API без подключения к Bot API (для проверок и healthcheck)
 const botHandler = process.env.DISABLE_BOT === '1' ? {
-    checkToken: (uid, token) => require('./kg_session').verify(require('./database').db, uid, token)
+    checkToken: (uid, token) => require('./kg_session').verify(require('./database').db, uid, token),
+    onText() {},
+    on() {},
+    sendMessage() { return Promise.resolve(); }
 } : new TelegramBotHandler();
 
 let tigerVsDragonGame = null;
@@ -551,6 +554,12 @@ const PORT = process.env.PORT || config.server.port;
 
 async function startServer() {
   try {
+    // Initialize the gifts API before HTTP routes can access kg_gifts.current.
+    // In bot-disabled demo mode, the no-op handler keeps the HTTP API available without Telegram.
+    const database = require('./database');
+    require('./kg_gifts')(botHandler, database.db, process.env.OWNER_ID);
+    if (!process.env.OWNER_ID) console.warn('[Gifts] OWNER_ID is unset; owner-only actions are disabled.');
+
     server.listen(PORT, async () => {
       console.log(`Server running on port ${PORT}`);
       console.log(`Bot: ${config.bot.name}`);
