@@ -13,7 +13,7 @@ exports.verify = (db, uid, token, now = Date.now()) => {
   const parts = String(token).split('.');
   if (parts.length !== 2) return false;
   const [exp, sig] = parts;
-  if (!/^\\d{13}$/.test(exp) || !/^[a-f0-9]{64}$/i.test(sig)) return false;
+  if (exp.length !== 13 || [...exp].some(c => c < '0' || c > '9') || !/^[a-f0-9]{64}$/i.test(sig)) return false;
   const expiresAt = Number(exp);
   // Tokens are issued for 24 hours; allow 60 seconds of clock skew, never arbitrary future expiries.
   if (!Number.isSafeInteger(expiresAt) || expiresAt <= now || expiresAt > now + TTL + 60_000) return false;
