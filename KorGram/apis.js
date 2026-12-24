@@ -28,6 +28,14 @@ function saveUser(userData) {
         
         return user;
     } catch (error) {
+        // Concurrent /start requests can race: another request may have inserted this user.
+        if (error && error.code === '23505') {
+            const existing = getUserByTelegramId(userData.telegramId);
+            if (existing) {
+                console.log(`[API] Recovered existing user after concurrent creation: ${userData.telegramId}`);
+                return existing;
+            }
+        }
         console.error('[API] ❌ Error creating user:', error);
         return null;
     }
