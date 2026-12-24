@@ -24,7 +24,7 @@ test('application source contains no lastInsertRowid or lastval dependency', () 
       if (entry.isDirectory()) visit(full);
       else if (entry.isFile() && entry.name.endsWith('.js')) {
         const source = fs.readFileSync(full, 'utf8');
-        if (source.includes('lastInsertRowid') || /lastval\\s*\\(/i.test(source)) {
+        if (source.includes('lastInsertRowid') || source.includes('lastval')) {
           hits.push(path.relative(root, full));
         }
       }
