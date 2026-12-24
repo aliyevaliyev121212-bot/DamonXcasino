@@ -295,8 +295,12 @@ class DatabaseManager {
     }
 
     createUser(telegramId, uniqueCode, name = null, referredBy = null) {
-        const transaction = this.db.transaction(() => {
-            try {
+        // Fast path for repeat /start requests: never reset an existing user's data.
+        const existing = this.getUser(telegramId);
+        if (existing) return existing;
+
+        try {
+            return this.db.transaction(() => {
                 this.users.createUser(telegramId, uniqueCode, name, referredBy);
                 this.coins.setCoins(telegramId, 0, 0);
                 this.inventory.createStarterInventoryWithEnergyDrink(telegramId);
@@ -306,16 +310,19 @@ class DatabaseManager {
                 this.wallet.createWallet(telegramId);
                 this.travelSystem.initializeForNewUser(telegramId);
                 this.level.getOrCreate(telegramId);
-                
+
                 console.log(`[DB] ✅ Created user: ${telegramId}`);
-            } catch (error) {
-                console.error('[DB] Error in createUser:', error);
-                throw error;
+                return this.getUser(telegramId);
+            });
+        } catch (error) {
+            // Another /start request may have inserted the same Telegram user first.
+            if (error && error.code === '23505') {
+                const createdByConcurrentRequest = this.getUser(telegramId);
+                if (createdByConcurrentRequest) return createdByConcurrentRequest;
             }
-        });
-        
-        transaction();
-        return this.getUser(telegramId);
+            console.error('[DB] Error in createUser:', error);
+            throw error;
+        }
     }
 
     updateUserName(telegramId, name) {
