@@ -1,37 +1,44 @@
-# Деплой
+# Deployment — KorGram port
 
-## 1. Backend (Node 22.5+)
-Нужен хостинг с постоянным диском и ровно одним экземпляром (SQLite и polling).
-Команды: `npm install`, `npm start`. Переменные:
+<badge>НЕ ГОТОВ К ПУБЛИЧНОМУ ДЕПЛОЮ</badge>
 
-- BOT_TOKEN: токен от KorGram
-- BOT_API_URL: http://48.102.32.24:8081 (HTTP, токен идёт без шифрования)
-- OWNER_ID: ваш числовой ID
-- SESSION_SECRET: случайная строка от 32 символов
-- FRONTEND_URL: https://ваш-сайт.netlify.app
-- ALLOWED_ORIGINS: те же адреса сайта через запятую
-- DB_PATH: путь к файлу базы на постоянном диске
-- PORT: если хостинг не задаёт сам
+Этот каталог пока содержит legacy StoryVibe/Telegram-модули и незавершённую адаптацию под KorGram. **Не подключай публичный домен и не выкатывай приложение реальным пользователям.** Native KorGram authentication ещё не реализована: официальный SDK/API контракт не найден. См. [KORGRAM_AUTH_INTEGRATION.md](./KORGRAM_AUTH_INTEGRATION.md).
 
-## 2. Netlify
-Загрузите проект в Git-репозиторий и подключите его в Netlify (настройки берутся из netlify.toml).
-Задайте BACKEND_URL=https://адрес-backend и запустите deploy. Перетаскивание ZIP не подойдёт: сборка не выполнится.
+## Текущий технический режим
 
-## 3. Домен
-Netlify: Domain management, Add domain, затем создайте DNS-записи, которые покажет Netlify.
-После этого обновите FRONTEND_URL и ALLOWED_ORIGINS и перезапустите backend.
+- Runtime: Node.js 22.5+.
+- Database: PostgreSQL; используется `DATABASE_URL`. SQLite/DB_PATH не являются целевой конфигурацией этого порта.
+- Секрет сессий: `SESSION_SECRET` (случайная строка не короче 32 символов).
+- Владелец: `OWNER_ID` (стабильный ID владельца, заданный сервером).
+- Telegram bot: выключен по умолчанию. `ENABLE_TELEGRAM_BOT=1` включает только legacy-совместимость; это не KorGram auth.
+- Legacy coin-игры и их API выключены по умолчанию. `ENABLE_LEGACY_COIN_GAMES=1` разрешает их только для изолированного тестирования; эти coins не являются KorGram Stars.
+- Публичный ngrok выключен по умолчанию. `ENABLE_NGROK=1` — только явное временное включение, не production deployment.
+- Реальные платежи, TON, выводы и внешние переводы не включать.
 
-## 4. Бот
-Запустите backend, отправьте боту /start и нажмите «Открыть приложение».
+## Проверки перед любым будущим тестовым запуском
 
-## Платежи
-Отключены. Перед включением нужны законный провайдер, проверка подписи webhook, юридические требования (для азартных игр лицензия) и тесты.
+Из каталога `KorGram/`:
 
-## Защита (24.12.2026)
-- Пути с `..` отклоняются. Если старая версия была доступна из интернета, смените токен бота и SESSION_SECRET: через эту дыру читались файлы сервера.
-- POST /api/inventory, /api/games/football/record, /api/games/memorygame/end отключены: сервер не проверял данные клиента.
-- Лимит: 100 API-запросов за 10 с на IP+uid.
-- Ставки казино, суммы трейдинга и «письма» проверяются на сервере; отрицательные и строковые значения отклоняются.
-- Цены магазина и энергия напитков берутся из control/store.json; социальное задание засчитывается после серверного таймера.
-- Копия базы: node scripts/backup.js. Восстановление: остановить сервер и положить копию на место файла базы.
-- Подарки: npm run import:gifts (снимок control/regular-gifts.json, картинки в public/assets; задайте FRONTEND_URL).
+```bash
+npm ci
+npm test
+```
+
+Тесты запускаются на реальном PostgreSQL в GitHub Actions. Перед локальным запуском нужны `DATABASE_URL`, `SESSION_SECRET` и `OWNER_ID`. Не публикуй connection string или секреты в GitHub.
+
+## Резервная копия PostgreSQL
+
+```bash
+node scripts/backup.js
+```
+
+Скрипт использует установленный системный `pg_dump` и `DATABASE_URL`, создаёт custom-format dump с расширением `.dump`. Для восстановления используется совместимая версия `pg_restore`; перед восстановлением проверь целевую базу и сделай отдельную копию.
+
+## Что блокирует публичный запуск
+
+1. Получить официальный KorGram SDK/API auth contract и подключить его через `kg_auth_adapter.js`.
+2. Заменить legacy Telegram ID / user model на подтверждённую KorGram identity.
+3. Перевести все доступные игры, торговлю, турниры и инвентарь с legacy `user_coins` на единый серверный ledger KorGram Stars.
+4. Закрыть оставшиеся legacy endpoints и проверить RBAC, идемпотентность, rate limits, session expiry/revocation и все денежные операции.
+5. Выполнить end-to-end smoke tests на тестовой KorGram-среде.
+6. Только после этого отдельно согласовать бесплатный тестовый deployment; production и реальные платежи сейчас не разрешены.
