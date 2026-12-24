@@ -1,7 +1,7 @@
 {
-  "name": "telegram-mini-app-game-starter-kit",
+  "name": "korgram-demo-platform",
   "version": "1.0.0",
-  "description": "Free open-source Telegram Mini App game starter kit — Node.js + SQLite backend with tap-to-earn core loop, wallet, shop, casino mini-games, tournaments, leaderboard, daily rewards, and more.",
+  "description": "KorGram demo gaming platform with a PostgreSQL backend; native KorGram authentication remains pending the official SDK/API contract.",
   "main": "index.js",
   "scripts": {
     "import:gifts": "node scripts/import-gifts.js",
@@ -9,17 +9,14 @@
     "start": "node index.js"
   },
   "keywords": [
-    "telegram",
-    "telegram-bot",
-    "telegram-mini-app",
-    "telegram-webapp",
-    "telegram-game",
-    "tap-to-earn",
-    "clicker-game",
-    "nodejs",
-    "sqlite",
-    "starter-kit",
-    "game-template"
+    "korgram",
+    "demo",
+    "postgresql",
+    "gaming-platform",
+    "casino-game",
+    "mobile-first",
+    "stars",
+    "legacy-compatibility"
   ],
   "license": "MIT",
   "dependencies": {
