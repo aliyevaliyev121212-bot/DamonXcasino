@@ -3,7 +3,8 @@ const url = require("url");
 const fs = require("fs");
 const path = require("path");
 const config = require("./botconfig.json");
-const TelegramBotHandler = require("./telegram-bot");
+const TELEGRAM_BOT_ENABLED = process.env.ENABLE_TELEGRAM_BOT === '1' && process.env.DISABLE_BOT !== '1';
+const TelegramBotHandler = TELEGRAM_BOT_ENABLED ? require("./telegram-bot") : null;
 const NgrokManager = require("./ngrok-manager");
 const { generateStructure } = require('./structure_maker');
 
@@ -53,7 +54,7 @@ const taskManager = require('./task_manager');
 
 const ngrokManager = new NgrokManager();
 // DISABLE_BOT=1 поднимает HTTP/API без подключения к Bot API (для проверок и healthcheck)
-const botHandler = process.env.DISABLE_BOT === '1' ? {
+const botHandler = !TELEGRAM_BOT_ENABLED ? {
     checkToken: (uid, token) => require('./kg_session').verify(require('./database').db, uid, token),
     onText() {},
     on() {},
@@ -554,15 +555,17 @@ const PORT = process.env.PORT || config.server.port;
 
 async function startServer() {
   try {
-    // Initialize the gifts API before HTTP routes can access kg_gifts.current.
-    // In bot-disabled demo mode, the no-op handler keeps the HTTP API available without Telegram.
-    const database = require('./database');
-    require('./kg_gifts')(botHandler, database.db, process.env.OWNER_ID);
-    if (!process.env.OWNER_ID) console.warn('[Gifts] OWNER_ID is unset; owner-only actions are disabled.');
+    // The legacy TelegramBotHandler initializes gifts/admin modules itself. In native/demo mode,
+    // initialize only the HTTP gifts API with a no-op bot adapter.
+    if (!TELEGRAM_BOT_ENABLED) {
+      const database = require('./database');
+      require('./kg_gifts')(botHandler, database.db, process.env.OWNER_ID);
+      if (!process.env.OWNER_ID) console.warn('[Gifts] OWNER_ID is unset; owner-only actions are disabled.');
+    }
 
     server.listen(PORT, async () => {
       console.log(`Server running on port ${PORT}`);
-      console.log(`Bot: ${config.bot.name}`);
+      console.log(`Bot: ${TELEGRAM_BOT_ENABLED ? config.bot.name : 'disabled'}`);
       console.log(`Local URL: http://localhost:${PORT}`);
       
       await initializeTournamentSystem();
