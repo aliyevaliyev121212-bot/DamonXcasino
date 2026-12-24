@@ -114,9 +114,10 @@ class TradingDB {
             `),
             createPosition: this.db.prepare(`
                 INSERT INTO user_trading_positions (
-                    telegram_id, asset_id, asset_name, invested_amount, 
+                    telegram_id, asset_id, asset_name, invested_amount,
                     entry_price, expire_date
                 ) VALUES (?, ?, ?, ?, ?, ?)
+                RETURNING *
             `),
             getPosition: this.db.prepare(`
                 SELECT * FROM user_trading_positions WHERE id = ?
@@ -234,7 +235,7 @@ class TradingDB {
 
     createTradingPosition(telegramId, assetId, assetName, investedAmount, entryPrice, expireDate) {
         try {
-            const result = this.preparedStatements.createPosition.run(
+            const position = this.preparedStatements.createPosition.get(
                 telegramId,
                 assetId,
                 assetName,
@@ -242,8 +243,7 @@ class TradingDB {
                 entryPrice,
                 expireDate.toISOString()
             );
-
-            const position = this.preparedStatements.getPosition.get(result.lastInsertRowid);
+            if (!position) throw new Error('Position insert returned no row');
 
             console.log(`[TradingDB] ✅ Position created: ${assetName} for ${telegramId}`);
             
