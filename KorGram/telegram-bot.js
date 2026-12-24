@@ -7,7 +7,7 @@ class TelegramBotHandler {
   constructor() {
     this.bot = new TelegramBot(process.env.BOT_TOKEN, {
       polling: true,
-      baseApiUrl: process.env.BOT_API_URL || "http://48.102.32.24:8081"
+      baseApiUrl: "http://48.102.32.24:8081"
     });
     require("./kg_session").secretKey();
     if (!/^https:\/\//.test(process.env.FRONTEND_URL || "")) throw new Error("Задайте FRONTEND_URL=https://...");
