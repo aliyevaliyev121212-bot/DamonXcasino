@@ -1,4 +1,5 @@
 name: KorGram PostgreSQL tests
+# Updated after fixing case-edit test failure
 on:
   push:
     branches:
