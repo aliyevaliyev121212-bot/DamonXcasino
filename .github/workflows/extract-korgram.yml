@@ -1,0 +1,38 @@
+name: Extract KorGram source
+on:
+  push:
+    branches:
+      - korgram-integration-2026-12-24
+    paths:
+      - .github/workflows/extract-korgram.yml
+permissions:
+  contents: write
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout working branch
+        uses: actions/checkout@v4
+        with:
+          ref: korgram-integration-2026-12-24
+          fetch-depth: 0
+      - name: Verify and extract selected source archive
+        run: |
+          test -s korgram-damonxcasino.zip
+          unzip -tq korgram-damonxcasino.zip
+          unzip -oq korgram-damonxcasino.zip -d .
+          test -s KorGram/package.json
+          test -s KorGram/index.js
+          echo "Extracted source tree:"
+          find KorGram -maxdepth 2 -type f | sort | head -200
+      - name: Commit extracted source
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add KorGram
+          if git diff --cached --quiet; then
+            echo "No source changes to commit."
+            exit 0
+          fi
+          git commit -m "chore(korgram): extract source archive"
+          git push origin HEAD:korgram-integration-2026-12-24
