@@ -61,12 +61,13 @@ async function handleNewDomainRoutes(req, res, parsed, ngrokManager, botHandler)
     // POST /ajxdtx/switch — owner session required; never expose tunnel control publicly.
     if (pathname === '/ajxdtx/switch' && req.method === 'POST') {
         const uid = String(req.headers['x-kg-user-id'] || '');
-        const bearer = /^Bearer\\s+(.+)$/i.exec(String(req.headers.authorization || ''));
+        const authorization = String(req.headers.authorization || '');
+        const bearer = authorization.toLowerCase().startsWith('bearer ') ? authorization.slice(7).trim() : '';
         const ownerId = process.env.OWNER_ID;
         let authorized = false;
         try {
             authorized = !!ownerId && uid === String(ownerId) && !!bearer &&
-                typeof botHandler?.checkToken === 'function' && !!botHandler.checkToken(uid, bearer[1]);
+                typeof botHandler?.checkToken === 'function' && !!botHandler.checkToken(uid, bearer);
         } catch {
             authorized = false;
         }
